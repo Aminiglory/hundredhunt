@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b14">
+  <title>Hundred Hunt — Number Showdown</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("hundredhunt-theme");
+      if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
+    } catch (error) {
+      console.warn("Could not read the saved theme preference.", error);
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar" aria-label="Match scoreboard">
+      <section class="player-card" id="p1-card" style="--player-color:var(--p1)">
+        <i class="player-dot"></i><div class="player-info">
+          <div class="name-line"><span class="player-name" id="p1-name">Player 1</span></div>
+          <div class="score" id="p1-score">0</div>
+          <div class="player-meta"><span id="p1-streak" class="streak">🔥 0 streak</span><span id="p1-shortkey">WASD · F</span></div>
+        </div>
+      </section>
+      <section class="target-card" aria-live="polite">
+        <div class="brand-lockup game-brand" aria-label="HundredHunt">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+              <rect x="1" y="1" width="38" height="38" rx="12" fill="#121827" stroke="url(#brand-ring)" stroke-width="2"/>
+            <path d="M12 12h5v5h-5zm11 0h5v5h-5zM12 23h5v5h-5zm11 0h5v5h-5z" fill="#7b849c"/>
+            <circle cx="25.5" cy="14.5" r="3" fill="#70aa9c"/>
+            <circle cx="14.5" cy="25.5" r="3" fill="#c17d83"/>
+            <defs><linearGradient id="brand-ring" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70aa9c"/><stop offset="1" stop-color="#c17d83"/></linearGradient></defs>
+          </svg>
+          <span>Hundred<span class="brand-accent">Hunt</span></span>
+        </div>
+        <div class="target-label" id="target-label">Find number</div><div class="target-number" id="target">—</div>
+        <div class="target-footer">
+          <span class="timer" id="timer">00:00</span>
+          <button class="theme-toggle theme-toggle-game" id="theme-toggle-game" type="button" aria-label="Switch to light mode" title="Switch to light mode"><span class="theme-icon" aria-hidden="true">☼</span></button>
+          <button class="sound-toggle" id="sound-toggle" title="Toggle voice and sound" aria-label="Mute voice and sound">♫</button>
+          <button class="game-control" id="pause-button" type="button" title="Pause game" aria-label="Pause game">Ⅱ</button>
+          <button class="game-control stop-control" id="stop-button" type="button" title="Stop game and return to setup" aria-label="Stop game and return to setup">■</button>
+          <span id="mode-label" class="sr-only">READY</span>
+        </div>
+      </section>
+      <section class="player-card right" id="p2-card" style="--player-color:var(--p2)">
+        <i class="player-dot"></i><div class="player-info">
+          <div class="name-line"><span class="player-name" id="p2-name">Player 2</span></div>
+          <div class="score" id="p2-score">0</div>
+          <div class="player-meta"><span id="p2-shortkey">Arrows · Enter</span><span id="p2-streak" class="streak">🔥 0 streak</span></div>
+        </div>
+      </section>
+    </header>
+    <section class="board-wrap" aria-label="Number board"><div class="board" id="board" role="grid" aria-label="Shuffled numbers 1 to 100"></div></section>
+    <footer class="legend"><strong>PLAYER 1</strong> WASD + F / Shift <span aria-hidden="true">　·　</span> <strong>PLAYER 2</strong> Arrow keys + Enter / /</footer>
+  </main>
+
+  <div class="overlay setup-overlay open" id="setup-overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <form class="setup-card" id="setup-form">
+      <section class="setup-intro">
+        <div class="brand-lockup setup-brand" aria-label="HundredHunt">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <rect x="1" y="1" width="38" height="38" rx="12" fill="#121827" stroke="url(#brand-ring-setup)" stroke-width="2"/>
+            <path d="M12 12h5v5h-5zm11 0h5v5h-5zM12 23h5v5h-5zm11 0h5v5h-5z" fill="#7b849c"/>
+            <circle cx="25.5" cy="14.5" r="3" fill="#70aa9c"/>
+            <circle cx="14.5" cy="25.5" r="3" fill="#c17d83"/>
+            <defs><linearGradient id="brand-ring-setup" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70aa9c"/><stop offset="1" stop-color="#c17d83"/></linearGradient></defs>
+          </svg>
+          <span>Hundred<span class="brand-accent">Hunt</span></span>
+        </div>
+        <div class="setup-copy">
+          <div class="eyebrow">Local head-to-head · 2 players</div>
+          <h1 id="setup-title">Find it.<br>Claim it.<br><span class="intro-accent">Own the board.</span></h1>
+          <p>Two players. One shuffled board. No clues—just sharp eyes and quick moves.</p>
+        </div>
+        <div class="setup-orbit" aria-hidden="true">
+          <span class="orbit-number orbit-one">07</span>
+          <span class="orbit-number orbit-two">42</span>
+          <span class="orbit-number orbit-three">19</span>
+          <span class="orbit-number orbit-four">88</span>
+          <span class="orbit-center">100</span>
+        </div>
+        <div class="setup-tagline">One board. Every number. One winner.</div>
+      </section>
+      <section class="setup-config">
+        <div class="setup-config-heading">
+          <div><span class="eyebrow">Make it yours</span><h2>Set up your match</h2></div>
+          <button class="theme-toggle theme-toggle-setup" id="theme-toggle-setup" type="button" aria-label="Switch to light mode"><span class="theme-icon" aria-hidden="true">☼</span><span class="theme-label">Light mode</span></button>
+        </div>
+        <div class="players-form">
+          <div class="player-field" style="--field-color:var(--p1)">
+            <div class="field-heading"><i></i> Player 1</div>
+            <input class="name-input" id="p1-input" maxlength="18" value="Player 1" aria-label="Player 1 name">
+            <label class="color-row">Signature color <input class="color-input" type="color" id="p1-color" value="#70aa9c" aria-label="Player 1 signature color"><span class="color-code" id="p1-hex">#70AA9C</span></label>
+          </div>
+          <div class="player-field" style="--field-color:var(--p2)">
+            <div class="field-heading"><i></i> Player 2</div>
+            <input class="name-input" id="p2-input" maxlength="18" value="Player 2" aria-label="Player 2 name">
+            <label class="color-row">Signature color <input class="color-input" type="color" id="p2-color" value="#c17d83" aria-label="Player 2 signature color"><span class="color-code" id="p2-hex">#C17D83</span></label>
+          </div>
+        </div>
+        <div class="full-mode">
+          <span class="full-mode-icon" aria-hidden="true">100</span>
+          <span><strong>Full 100 Marathon</strong><small>Find all 100 numbers. The player with the most claims wins.</small></span>
+        </div>
+        <button class="primary-btn" type="submit">Start Game <span aria-hidden="true">→</span></button>
+        <div class="setup-help">Player 1: WASD + F · Player 2: arrows + Enter</div>
+      </section>
+    </form>
+  </div>
+  <div class="countdown" id="countdown" aria-hidden="true"><div class="count-number" id="count-number">3</div></div>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <div class="overlay pause-overlay" id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <section class="pause-card">
+      <div class="brand-lockup modal-brand" aria-label="HundredHunt">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="#121827" stroke="url(#brand-ring-pause)" stroke-width="2"/>
+          <path d="M12 12h5v5h-5zm11 0h5v5h-5zM12 23h5v5h-5zm11 0h5v5h-5z" fill="#7b849c"/>
+          <circle cx="25.5" cy="14.5" r="3" fill="#70aa9c"/>
+          <circle cx="14.5" cy="25.5" r="3" fill="#c17d83"/>
+          <defs><linearGradient id="brand-ring-pause" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70aa9c"/><stop offset="1" stop-color="#c17d83"/></linearGradient></defs>
+        </svg>
+        <span>Hundred<span class="brand-accent">Hunt</span></span>
+      </div>
+      <button class="theme-toggle theme-toggle-modal" type="button" aria-label="Switch to light mode"><span class="theme-icon" aria-hidden="true">☼</span><span class="theme-label">Light mode</span></button>
+      <div class="pause-icon" aria-hidden="true">Ⅱ</div>
+      <div class="eyebrow">Take your time</div>
+      <h1 id="pause-title">Game paused</h1>
+      <p class="subtitle">The match clock and both players are on hold.</p>
+      <button class="primary-btn" id="resume-button" type="button">Resume match <span aria-hidden="true">▶</span></button>
+      <button class="secondary-btn" id="paused-stop-button" type="button">Stop match</button>
+    </section>
+  </div>
+  <div class="overlay" id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="winner-title">
+    <section class="result-card">
+      <div class="brand-lockup modal-brand" aria-label="HundredHunt">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="#121827" stroke="url(#brand-ring-result)" stroke-width="2"/>
+          <path d="M12 12h5v5h-5zm11 0h5v5h-5zM12 23h5v5h-5zm11 0h5v5h-5z" fill="#7b849c"/>
+          <circle cx="25.5" cy="14.5" r="3" fill="#70aa9c"/>
+          <circle cx="14.5" cy="25.5" r="3" fill="#c17d83"/>
+          <defs><linearGradient id="brand-ring-result" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70aa9c"/><stop offset="1" stop-color="#c17d83"/></linearGradient></defs>
+        </svg>
+        <span>Hundred<span class="brand-accent">Hunt</span></span>
+      </div>
+      <button class="theme-toggle theme-toggle-modal" type="button" aria-label="Switch to light mode"><span class="theme-icon" aria-hidden="true">☼</span><span class="theme-label">Light mode</span></button>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      <div class="eyebrow">Match complete</div>
+      <h1 id="winner-title"><span class="winner-name" id="winner-name">Winner</span> wins!</h1>
+      <div class="final-score" id="final-score"></div>
+      <table class="metrics">
+        <thead><tr><th>Match metrics</th><th id="metric-head-p1">Player 1</th><th id="metric-head-p2">Player 2</th></tr></thead>
+        <tbody>
+          <tr><td>Numbers found</td><td id="metric-finds-p1"></td><td id="metric-finds-p2"></td></tr>
+          <tr><td>Accuracy</td><td id="metric-accuracy-p1"></td><td id="metric-accuracy-p2"></td></tr>
+          <tr><td>Longest streak</td><td id="metric-longest-p1"></td><td id="metric-longest-p2"></td></tr>
+          <tr><td>Avg. reaction</td><td id="metric-reaction-p1"></td><td id="metric-reaction-p2"></td></tr>
+          <tr><td>Match duration</td><td id="metric-duration-p1"></td><td id="metric-duration-p2"></td></tr>
+        </tbody>
+      </table>
+      <button class="primary-btn" id="play-again">Play Again / Start Over <span aria-hidden="true">↻</span></button>
+    </section>
+  </div>
+  <script src="game.js" defer></script>
+</body>
+</html>
