@@ -8,6 +8,8 @@
         target: 1,
         positions: [0, 99],
         claimed: new Map(),
+        goldenPosition: 44,
+        goldenWinner: null,
         mode: "marathon",
         startedAt: 0,
         targetStartedAt: 0,
@@ -60,17 +62,29 @@
           const tile = tiles[i];
           const number = state.order[i];
           const winner = state.claimed.get(i);
+          const isGoldenTile = state.target === 101 && i === state.goldenPosition ||
+            state.goldenWinner !== null && i === state.goldenPosition;
           tile.querySelector(".tile-number").textContent = String(number);
           tile.className = "tile";
           tile.removeAttribute("aria-label");
-          tile.classList.toggle("claimed", winner !== undefined);
-          if (winner !== undefined) tile.classList.add(`p${winner + 1}`);
+          tile.classList.toggle("claimed", winner !== undefined && !isGoldenTile);
+          if (winner !== undefined && !isGoldenTile) tile.classList.add(`p${winner + 1}`);
+          if (isGoldenTile) {
+            tile.classList.add("golden-tile");
+            if (state.goldenWinner !== null) tile.classList.add(`golden-p${state.goldenWinner + 1}`);
+          }
           if (i === state.positions[0] && i === state.positions[1]) tile.classList.add("cursor-both");
           else if (i === state.positions[0]) tile.classList.add("cursor-p1");
           else if (i === state.positions[1]) tile.classList.add("cursor-p2");
           if (i === state.positions[0] && state.players[0]?.streak >= 3) tile.classList.add("streak-p1");
           if (i === state.positions[1] && state.players[1]?.streak >= 3) tile.classList.add("streak-p2");
-          if (winner !== undefined) tile.setAttribute("aria-label", `${number}, claimed by ${state.players[winner].name}`);
+          if (isGoldenTile) {
+            tile.setAttribute("aria-label", state.goldenWinner === null
+              ? "Golden tie-breaker 101"
+              : `Golden tile 101, claimed by ${state.players[state.goldenWinner].name}`);
+          } else if (winner !== undefined) {
+            tile.setAttribute("aria-label", `${number}, claimed by ${state.players[winner].name}`);
+          }
         }
       }
 
@@ -227,6 +241,8 @@
         state.order = shuffle(Array.from({ length: 100 }, (_, i) => i + 1));
         state.target = 1;
         state.claimed = new Map();
+        state.goldenPosition = 44;
+        state.goldenWinner = null;
         state.positions = [0, 99];
         state.cooldown = [false, false];
         state.elapsed = 0;
@@ -301,6 +317,12 @@
         updateStreak(index);
       }
 
+      function syncScores() {
+        state.players.forEach((player) => { player.score = 0; });
+        state.claimed.forEach((owner) => { state.players[owner].score++; });
+        if (state.goldenWinner !== null) state.players[state.goldenWinner].score++;
+      }
+
       function updateStreak(index) {
         const player = state.players[index];
         const badge = $(`#p${index + 1}-streak`);
@@ -325,6 +347,26 @@
         player.confirms++;
         const cell = state.positions[index];
         const targetValue = state.target;
+        if (targetValue === 101) {
+          if (cell !== state.goldenPosition) {
+            showWrong(index);
+            return;
+          }
+          state.goldenWinner = index;
+          player.finds++;
+          player.streak++;
+          player.longest = Math.max(player.longest, player.streak);
+          player.reactionTotal += (performance.now() - state.targetStartedAt) / 1000;
+          state.players[1 - index].streak = 0;
+          syncScores();
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+          renderBoard();
+          announcePlayer(index);
+          updateStreak(1 - index);
+          audioTone([523, 659, 784], .3, "sine", .065);
+          finish(index, true);
+          return;
+        }
         if (state.order[cell] !== targetValue || state.claimed.has(cell)) {
           showWrong(index);
           return;
@@ -332,7 +374,7 @@
 
         const claimedNumber = targetValue;
         state.claimed.set(cell, index);
-        player.score++;
+        syncScores();
         player.finds++;
         player.streak++;
         player.longest = Math.max(player.longest, player.streak);
@@ -349,11 +391,10 @@
 
         if (state.mode === "marathon" && claimedNumber === 100 && state.players[0].score === 50 && state.players[1].score === 50) {
           state.target = 101;
-          const center = 44;
-          state.order[center] = 101;
-          state.claimed.delete(center);
-          state.positions = [center, center];
+          state.order[state.goldenPosition] = 101;
+          state.positions = [state.goldenPosition, state.goldenPosition];
           $("#target").textContent = "101";
+          $("#target-label").textContent = "Golden tile";
           state.targetStartedAt = performance.now();
           renderBoard();
           if (!state.muted && "speechSynthesis" in window) {
@@ -362,7 +403,9 @@
           }
           return;
         }
-        if (state.mode === "marathon" && claimedNumber === 101) {
+        const remainingNumbers = 100 - state.claimed.size;
+        const opponentIndex = 1 - index;
+        if (player.score > state.players[opponentIndex].score + remainingNumbers) {
           finish(index);
           return;
         }
@@ -373,12 +416,13 @@
         announceNext();
       }
 
-      function finish(index) {
+      function finish(index, wonGoldenTile = false) {
         state.active = false;
         window.clearInterval(state.timerId);
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         audioTone([523, 659, 784, 1047], .55, "triangle", .1);
         const winner = state.players[index];
+        $("#result-label").textContent = wonGoldenTile ? "Golden tile tiebreak" : "Match complete";
         $("#winner-name").textContent = winner.name;
         $("#winner-name").style.setProperty("--winner-color", winner.color);
         $("#metric-head-p1").textContent = state.players[0].name;
@@ -428,8 +472,8 @@
         const current = state.positions[index];
         const row = Math.floor(current / columns);
         const col = current % columns;
-        const nextRow = Math.max(0, Math.min(rows - 1, row + rowDelta));
-        const nextCol = Math.max(0, Math.min(columns - 1, col + colDelta));
+        const nextRow = (row + rowDelta + rows) % rows;
+        const nextCol = (col + colDelta + columns) % columns;
         state.positions[index] = nextRow * columns + nextCol;
         renderBoard();
       }
